@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>watchlab — Luxury Timepieces</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: { 50:'#faf9f7',100:'#f3f1ec',200:'#e6e3d6',300:'#d4d0c0',400:'#b8b3a0',500:'#9c9680',600:'#7a7563',700:'#5a5852',800:'#3d3b37',900:'#262624',950:'#1a1917' },
+            accent: { DEFAULT:'#C45D3E', light:'#D4724F', dark:'#A84E33' },
+            surface: { DEFAULT:'#FFFFFF', dim:'#FAFAF8', muted:'#F5F4F0' },
+          },
+          fontFamily: { sans:['Inter','system-ui','sans-serif'], serif:['DM Serif Display','serif'] }
+        }
+      }
+    }
+  </script>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    html{scroll-behavior:smooth}
+    body{font-family:'Inter',sans-serif;background:#fff;color:#262624;-webkit-font-smoothing:antialiased}
+    body.no-scroll{overflow:hidden}
+    .scrollbar-hide::-webkit-scrollbar{display:none}
+    .scrollbar-hide{-ms-overflow-style:none;scrollbar-width:none}
+
+    #loader{position:fixed;inset:0;z-index:9999;background:#1a1917;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .8s cubic-bezier(.22,1,.36,1),visibility .8s}
+    #loader.done{opacity:0;visibility:hidden;pointer-events:none}
+
+    .watch-face{width:140px;height:140px;border-radius:50%;border:2px solid rgba(255,255,255,.12);position:relative;background:radial-gradient(circle at 50% 40%,rgba(255,255,255,.04),transparent 70%)}
+    .watch-face::before{content:'';position:absolute;inset:8px;border-radius:50%;border:1px solid rgba(255,255,255,.06)}
+    .watch-marker{position:absolute;width:2px;height:10px;background:rgba(255,255,255,.25);left:50%;top:6px;transform-origin:50% 64px;border-radius:1px}
+    .watch-marker.major{height:14px;background:rgba(255,255,255,.5);width:2.5px}
+    .watch-marker.m12{transform:translateX(-50%) rotate(0deg)}.watch-marker.m1{transform:translateX(-50%) rotate(30deg)}
+    .watch-marker.m2{transform:translateX(-50%) rotate(60deg)}.watch-marker.m3{transform:translateX(-50%) rotate(90deg)}
+    .watch-marker.m4{transform:translateX(-50%) rotate(120deg)}.watch-marker.m5{transform:translateX(-50%) rotate(150deg)}
+    .watch-marker.m6{transform:translateX(-50%) rotate(180deg)}.watch-marker.m7{transform:translateX(-50%) rotate(210deg)}
+    .watch-marker.m8{transform:translateX(-50%) rotate(240deg)}.watch-marker.m9{transform:translateX(-50%) rotate(270deg)}
+    .watch-marker.m10{transform:translateX(-50%) rotate(300deg)}.watch-marker.m11{transform:translateX(-50%) rotate(330deg)}
+
+    .hand{position:absolute;left:50%;bottom:50%;transform-origin:50% 100%;border-radius:2px}
+    .hand-hour{width:3px;height:32px;background:rgba(255,255,255,.7);margin-left:-1.5px;animation:spin-slow 43200s linear infinite}
+    .hand-minute{width:2px;height:44px;background:rgba(255,255,255,.85);margin-left:-1px;animation:spin-slow 3600s linear infinite}
+    .hand-second{width:1px;height:48px;background:#C45D3E;margin-left:-.5px;animation:spin-fast 6s linear infinite}
+    .hand-cap{position:absolute;left:50%;top:50%;width:8px;height:8px;background:#C45D3E;border-radius:50%;transform:translate(-50%,-50%);z-index:2}
+    @keyframes spin-slow{from{transform:rotate(var(--start,180deg))}to{transform:rotate(calc(var(--start,180deg) + 360deg))}}
+    @keyframes spin-fast{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+
+    .loader-bar{width:120px;height:2px;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden;margin-top:32px}
+    .loader-bar-fill{height:100%;background:#C45D3E;border-radius:99px;animation:load-fill 2.2s cubic-bezier(.22,1,.36,1) forwards}
+    @keyframes load-fill{0%{width:0}30%{width:40%}60%{width:70%}100%{width:100%}}
+    .loader-text{margin-top:16px;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:rgba(255,255,255,.3);animation:pulse-text 1.5s ease-in-out infinite}
+    @keyframes pulse-text{0%,100%{opacity:.3}50%{opacity:.6}}
+
+    @keyframes fadeUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+    @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+    @keyframes slideRight{from{transform:translateX(100%)}to{transform:translateX(0)}}
+    @keyframes slideLeft{from{transform:translateX(0)}to{transform:translateX(100%)}}
+    @keyframes scaleIn{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:scale(1)}}
+    @keyframes toastIn{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+
+    .anim-fade-up{animation:fadeUp .7s cubic-bezier(.22,1,.36,1) both}
+    .anim-fade-in{animation:fadeIn .5s ease both}
+    .anim-scale{animation:scaleIn .4s cubic-bezier(.22,1,.36,1) both}
+    .anim-slide-r{animation:slideRight .45s cubic-bezier(.22,1,.36,1) both}
+    .anim-slide-l{animation:slideLeft .35s cubic-bezier(.7,0,.84,0) both}
+    .anim-toast{animation:toastIn .5s cubic-bezier(.22,1,.36,1) both}
+    .delay-1{animation-delay:.1s}.delay-2{animation-delay:.2s}.delay-3{animation-delay:.3s}
+    .delay-4{animation-delay:.4s}.delay-5{animation-delay:.5s}.delay-6{animation-delay:.6s}
+
+    .line-clamp-2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+    .glass{background:rgba(255,255,255,.78);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+    .product-card:hover .product-img{transform:scale(1.06)}
+    .product-card:hover .product-actions{opacity:1;transform:translateY(0)}
+    .product-card:hover .product-wish{opacity:1}
+    .product-actions{opacity:0;transform:translateY(8px);transition:all .35s cubic-bezier(.22,1,.36,1)}
+    .product-wish{opacity:0;transition:opacity .25s ease}
+    .product-img{transition:transform .7s cubic-bezier(.22,1,.36,1)}
+    .btn-primary{background:#262624;color:#fff;transition:all .25s ease}
+    .btn-primary:hover{background:#1a1917;transform:translateY(-1px);box-shadow:0 4px 12px rgba(38,38,36,.2)}
+    .btn-accent{background:#C45D3E;color:#fff;transition:all .25s ease}
+    .btn-accent:hover{background:#A84E33;transform:translateY(-1px);box-shadow:0 4px 12px rgba(196,93,62,.3)}
+    .btn-outline{border:1px solid rgba(38,38,36,.15);color:#262624;transition:all .25s ease}
+    .btn-outline:hover{border-color:#262624;background:#262624;color:#fff}
+    .filter-chip{transition:all .2s ease}
+    .filter-chip.active{background:#262624;color:#fff;border-color:#262624}
+    input[type=range]{-webkit-appearance:none;height:3px;background:rgba(38,38,36,.1);border-radius:99px;outline:none}
+    input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#262624;cursor:pointer;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+    select{-webkit-appearance:none;-moz-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239c9680' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+  </style>
+</head>
+<body class="no-scroll">
+
+<!-- LOADER -->
+<div id="loader">
+  <div class="watch-face">
+    <div class="watch-marker major m12"></div><div class="watch-marker m1"></div><div class="watch-marker m2"></div>
+    <div class="watch-marker major m3"></div><div class="watch-marker m4"></div><div class="watch-marker m5"></div>
+    <div class="watch-marker major m6"></div><div class="watch-marker m7"></div><div class="watch-marker m8"></div>
+    <div class="watch-marker major m9"></div><div class="watch-marker m10"></div><div class="watch-marker m11"></div>
+    <div class="hand hand-hour" style="--start:200deg"></div>
+    <div class="hand hand-minute" style="--start:60deg"></div>
+    <div class="hand hand-second"></div>
+    <div class="hand-cap"></div>
+  </div>
+  <p class="font-serif text-white text-lg tracking-wide mt-8" style="opacity:.7">watchlab</p>
+  <div class="loader-bar"><div class="loader-bar-fill"></div></div>
+  <p class="loader-text">Loading collection</p>
+</div>
+
+<!-- ANNOUNCEMENT BAR -->
+<div id="announce-bar" class="bg-brand-950 text-white text-center py-2.5 px-4 relative">
+  <p class="text-[11px] tracking-widest uppercase font-medium">Complimentary engraving on all orders over $5,000 · <a href="#collection" class="underline underline-offset-2 hover:text-accent transition-colors">Shop Now</a></p>
+  <button onclick="document.getElementById('announce-bar').style.display='none'" class="absolute right-4 top-1/2 -translate-y-1/2 text-white/40 hover:text-white transition-colors"><iconify-icon icon="lucide:x" width="14"></iconify-icon></button>
+</div>
+
+<!-- NAVBAR -->
+<nav id="navbar" class="sticky top-0 z-50 transition-all duration-300">
+  <div class="glass border-b border-brand-200/60">
+    <div class="max-w-[1400px] mx-auto px-5 lg:px-10">
+      <div class="flex items-center justify-between h-16">
+        <div class="hidden lg:flex items-center gap-8">
+          <a href="#collection" class="text-[13px] font-medium text-brand-700 hover:text-brand-900 transition-colors">Collection</a>
+          <a href="#featured" class="text-[13px] font-medium text-brand-700 hover:text-brand-900 transition-colors">Featured</a>
+          <a href="#brands" class="text-[13px] font-medium text-brand-700 hover:text-brand-900 transition-colors">Brands</a>
+        </div>
+        <button onclick="toggleMobile()" class="lg:hidden p-1 text-brand-700"><iconify-icon icon="lucide:menu" width="22"></iconify-icon></button>
+        <a href="#" class="absolute left-1/2 -translate-x-1/2 font-serif text-[22px] tracking-tight text-brand-900">watchlab</a>
+        <div class="flex items-center gap-1">
+          <button onclick="toggleSearch()" class="p-2.5 rounded-full hover:bg-brand-100 transition-colors text-brand-700"><iconify-icon icon="lucide:search" width="18"></iconify-icon></button>
+          <button class="hidden sm:block p-2.5 rounded-full hover:bg-brand-100 transition-colors text-brand-700"><iconify-icon icon="lucide:user" width="18"></iconify-icon></button>
+          <button onclick="toggleCart()" class="relative p-2.5 rounded-full hover:bg-brand-100 transition-colors text-brand-700">
+            <iconify-icon icon="lucide:shopping-bag" width="18"></iconify-icon>
+            <span id="cart-badge" class="hidden absolute -top-0.5 -right-0.5 w-[18px] h-[18px] bg-accent text-white text-[9px] font-bold rounded-full flex items-center justify-center">0</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="search-panel" class="hidden border-b border-brand-200/60 bg-white">
+    <div class="max-w-[1400px] mx-auto px-5 lg:px-10 py-5">
+      <div class="flex items-center gap-3 bg-surface-muted rounded-xl px-4 py-3">
+        <iconify-icon icon="lucide:search" width="18" class="text-brand-400"></iconify-icon>
+        <input id="search-input" type="text" placeholder="Search watches, brands, styles..." class="flex-1 bg-transparent outline-none text-sm text-brand-900 placeholder:text-brand-400" oninput="filterProducts()">
+        <kbd class="hidden sm:inline text-[10px] text-brand-400 border border-brand-200 rounded px-1.5 py-0.5">ESC</kbd>
+      </div>
+    </div>
+  </div>
+  <div id="mobile-panel" class="hidden lg:hidden border-b border-brand-200/60 bg-white anim-fade-up">
+    <div class="px-5 py-6 flex flex-col gap-1">
+      <a href="#collection" onclick="toggleMobile()" class="py-3 text-[15px] font-medium text-brand-900 border-b border-brand-100">Collection</a>
+      <a href="#featured" onclick="toggleMobile()" class="py-3 text-[15px] font-medium text-brand-900 border-b border-brand-100">Featured</a>
+      <a href="#brands" onclick="toggleMobile()" class="py-3 text-[15px] font-medium text-brand-900 border-b border-brand-100">Brands</a>
+      <a href="#about" onclick="toggleMobile()" class="py-3 text-[15px] font-medium text-brand-900">About</a>
+    </div>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="relative overflow-hidden bg-brand-950">
+  <div class="absolute inset-0">
+    <img src="https://images.unsplash.com/photo-1509048191080-d2984bad6ae5?w=1600&h=900&fit=crop&q=80" class="w-full h-full object-cover opacity-50" style="filter:grayscale(30%) contrast(1.1)">
+    <div class="absolute inset-0 bg-gradient-to-r from-brand-950 via-brand-950/70 to-transparent"></div>
+    <div class="absolute inset-0 bg-gradient-to-t from-brand-950 via-transparent to-brand-950/30"></div>
+  </div>
+  <div class="relative z-10 max-w-[1400px] mx-auto px-5 lg:px-10 py-28 md:py-36 lg:py-44">
+    <div class="max-w-xl">
+      <div class="anim-fade-up"><span class="inline-flex items-center gap-2 text-[11px] tracking-[.18em] uppercase font-semibold text-accent mb-5"><span class="w-8 h-px bg-accent"></span>New Season 2025</span></div>
+      <h1 class="font-serif text-[42px] md:text-[56px] lg:text-[68px] leading-[1.05] text-white anim-fade-up delay-1">Precision<br>Meets Art</h1>
+      <p class="text-[15px] text-white/50 font-light leading-relaxed mt-5 max-w-md anim-fade-up delay-2">Explore our handpicked selection of the world's most extraordinary timepieces, where centuries of craft converge with modern design.</p>
+      <div class="flex flex-wrap gap-3 mt-8 anim-fade-up delay-3">
+        <a href="#collection" class="btn-accent inline-flex items-center gap-2 text-[13px] font-semibold tracking-wide px-7 py-3.5 rounded-lg">Explore Collection <iconify-icon icon="lucide:arrow-right" width="15"></iconify-icon></a>
+        <a href="#featured" class="btn-outline inline-flex items-center gap-2 text-[13px] font-semibold tracking-wide px-7 py-3.5 rounded-lg !border-white/20 !text-white hover:!bg-white/10 hover:!border-white/30">View Featured</a>
+      </div>
+      <div class="flex gap-10 mt-14 anim-fade-up delay-4">
+        <div><p class="text-2xl font-semibold text-white">500+</p><p class="text-[11px] text-white/40 tracking-wider uppercase mt-0.5">Timepieces</p></div>
+        <div><p class="text-2xl font-semibold text-white">40+</p><p class="text-[11px] text-white/40 tracking-wider uppercase mt-0.5">Brands</p></div>
+        <div><p class="text-2xl font-semibold text-white">12yr</p><p class="text-[11px] text-white/40 tracking-wider uppercase mt-0.5">Expertise</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- COLLECTION -->
+<section id="collection" class="py-16 md:py-24">
+  <div class="max-w-[1400px] mx-auto px-5 lg:px-10">
+    <div class="flex items-center gap-2 text-[12px] text-brand-500 mb-8">
+      <a href="#" class="hover:text-brand-900 transition-colors">Home</a>
+      <iconify-icon icon="lucide:chevron-right" width="12"></iconify-icon>
+      <span class="text-brand-900 font-medium">Collection</span>
+    </div>
+    <div class="flex flex-col lg:flex-row gap-10">
+      <aside class="hidden lg:block w-[240px] flex-shrink-0">
+        <div class="sticky top-24">
+          <h2 class="text-[11px] tracking-[.18em] uppercase font-semibold text-brand-400 mb-5">Filters</h2>
+          <div class="mb-8">
+            <p class="text-[13px] font-semibold text-brand-900 mb-3">Category</p>
+            <div class="flex flex-col gap-1">
+              <label class="flex items-center gap-3 py-1.5 cursor-pointer group"><input type="radio" name="cat" value="all" checked onchange="setCategory('all')" class="accent-brand-900 w-3.5 h-3.5"><span class="text-[13px] text-brand-600 group-hover:text-brand-900 transition-colors">All Watches</span><span class="ml-auto text-[12px] text-brand-400">12</span></label>
+              <label class="flex items-center gap-3 py-1.5 cursor-pointer group"><input type="radio" name="cat" value="dress" onchange="setCategory('dress')" class="accent-brand-900 w-3.5 h-3.5"><span class="text-[13px] text-brand-600 group-hover:text-brand-900 transition-colors">Dress</span><span class="ml-auto text-[12px] text-brand-400">4</span></label>
+              <label class="flex items-center gap-3 py-1.5 cursor-pointer group"><input type="radio" name="cat" value="diver" onchange="setCategory('diver')" class="accent-brand-900 w-3.5 h-3.5"><span class="text-[13px] text-brand-600 group-hover:text-brand-900 transition-colors">Diver</span><span class="ml-auto text-[12px] text-brand-400">3</span></label>
+              <label class="flex items-center gap-3 py-1.5 cursor-pointer group"><input type="radio" name="cat" value="chronograph" onchange="setCategory('chronograph')" class="accent-brand-900 w-3.5 h-3.5"><span class="text-[13px] text-brand-600 group-hover:text-brand-900 transition-colors">Chronograph</span><span class="ml-auto text-[12px] text-brand-400">3</span></label>
+              <label class="flex items-center gap-3 py-1.5 cursor-pointer group"><input type="radio" name="cat" value="skeleton" onchange="setCategory('skeleton')" class="accent-brand-900 w-3.5 h-3.5"><span class="text-[13px] text-brand-600 group-hover:text-brand-900 transition-colors">Skeleton</span><span class="ml-auto text-[12px] text-brand-400">2</span></label>
+            </div>
+          </div>
+          <div class="mb-8">
+            <p class="text-[13px] font-semibold text-brand-900 mb-3">Price Range</p>
+            <input type="range" id="price-range" min="0" max="50000" value="50000" oninput="updatePriceLabel();filterProducts();" class="w-full">
+            <div class="flex justify-between mt-2 text-[12px] text-brand-400"><span>$0</span><span id="price-label" class="text-brand-900 font-medium">$50,000</span></div>
+          </div>
+          <div>
+            <p class="text-[13px] font-semibold text-brand-900 mb-3">Brand</p>
+            <div class="flex flex-col gap-1.5">
+              <label class="flex items-center gap-2.5 cursor-pointer group"><input type="checkbox" checked class="accent-brand-900 w-3.5 h-3.5 rounded"><span class="text-[13px] text-brand-600 group-hover:text-brand-900 transition-colors">Rolex</span></label>
+              <label class="flex items-center gap-2.5 cursor-pointer group"><input type="checkbox" checked class="accent-brand-900 w-3.5 h-3.5 rounded"><span class="text-[13px] text-brand-600 group-hover:text-brand-900 transition-colors">Omega</span></label>
+              <label class="flex items-center gap-2.5 cursor-pointer group"><input type="checkbox" checked class="accent-brand-900 w-3.5 h-3.5 rounded"><span class="text-[13px] text-brand-600 group-hover:text-brand-900 transition-colors">Cartier</span></label>
+              <label class="flex items-center gap-2.5 cursor-pointer group"><input type="checkbox" checked class="accent-brand-900 w-3.5 h-3.5 rounded"><span class="text-[13px] text-brand-600 group-hover:text-brand-900 transition-colors">Audemars Piguet</span></label>
+              <label class="flex items-center gap-2.5 cursor-pointer group"><input type="checkbox" checked class="accent-brand-900 w-3.5 h-3.5 rounded"><span class="text-[13px] text-brand-600 group-hover:text-brand-900 transition-colors">IWC</span></label>
+              <label class="flex items-center gap-2.5 cursor-pointer group"><input type="checkbox" checked class="accent-brand-900 w-3.5 h-3.5 rounded"><span class="text-[13px] text-brand-600 group-hover:text-brand-900 transition-colors">Hublot</span></label>
+            </div>
+          </div>
+        </div>
+      </aside>
+      <div class="flex-1 min-w-0">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+          <div>
+            <h1 class="font-serif text-[28px] md:text-[34px] tracking-tight">All Watches</h1>
+            <p id="results-count" class="text-[13px] text-brand-500 mt-1">Showing 12 timepieces</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <button onclick="toggleMobileFilters()" class="lg:hidden btn-outline text-[12px] font-medium px-4 py-2.5 rounded-lg inline-flex items-center gap-2"><iconify-icon icon="lucide:sliders-horizontal" width="14"></iconify-icon>Filters</button>
+            <select id="sort-select" onchange="filterProducts()" class="bg-surface-muted border border-brand-200 text-[12px] font-medium text-brand-700 pl-3 pr-8 py-2.5 rounded-lg outline-none cursor-pointer hover:border-brand-300 transition-colors">
+              <option value="featured">Featured</option><option value="price-low">Price: Low → High</option><option value="price-high">Price: High → Low</option><option value="newest">Newest First</option>
+            </select>
+          </div>
+        </div>
+        <div id="mobile-filters" class="hidden lg:hidden bg-surface-muted rounded-xl p-5 mb-6">
+          <div class="flex flex-wrap gap-2 mb-4">
+            <button onclick="setCategory('all')" class="filter-chip active text-[12px] font-medium px-4 py-2 rounded-full border border-brand-200" data-cat="all">All</button>
+            <button onclick="setCategory('dress')" class="filter-chip text-[12px] font-medium px-4 py-2 rounded-full border border-brand-200" data-cat="dress">Dress</button>
+            <button onclick="setCategory('diver')" class="filter-chip text-[12px] font-medium px-4 py-2 rounded-full border border-brand-200" data-cat="diver">Diver</button>
+            <button onclick="setCategory('chronograph')" class="filter-chip text-[12px] font-medium px-4 py-2 rounded-full border border-brand-200" data-cat="chronograph">Chronograph</button>
+            <button onclick="setCategory('skeleton')" class="filter-chip text-[12px] font-medium px-4 py-2 rounded-full border border-brand-200" data-cat="skeleton">Skeleton</button>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="text-[12px] text-brand-500">Max Price:</span>
+            <input type="range" id="price-range-mobile" min="0" max="50000" value="50000" oninput="document.getElementById('price-range').value=this.value;updatePriceLabel();filterProducts();" class="flex-1">
+            <span class="text-[12px] font-medium text-brand-900" id="price-label-mobile">$50,000</span>
+          </div>
+        </div>
+        <div id="products-grid" class="grid grid-cols-2 md:grid-cols-3 gap-4 md:gap-5"></div>
+        <div id="no-results" class="hidden text-center py-20">
+          <div class="w-16 h-16 bg-brand-100 rounded-2xl flex items-center justify-center mx-auto mb-4"><iconify-icon icon="lucide:search-x" width="28" class="text-brand-400"></iconify-icon></div>
+          <p class="text-[16px] font-semibold text-brand-900">No watches found</p>
+          <p class="text-[13px] text-brand-500 mt-1">Try adjusting your filters</p>
+          <button onclick="resetFilters()" class="btn-outline text-[13px] font-medium px-6 py-2.5 rounded-lg mt-4">Clear Filters</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURED -->
+<section id="featured" class="py-16 md:py-24 bg-surface-dim">
+  <div class="max-w-[1400px] mx-auto px-5 lg:px-10">
+    <div class="flex items-end justify-between mb-10">
+      <div><span class="text-[11px] tracking-[.18em] uppercase font-semibold text-accent mb-2 block">Spotlight</span><h2 class="font-serif text-[28px] md:text-[36px] tracking-tight">Featured Timepiece</h2></div>
+      <a href="#" class="hidden sm:inline-flex items-center gap-1.5 text-[13px] font-medium text-brand-700 hover:text-brand-900 transition-colors">View All <iconify-icon icon="lucide:arrow-right" width="14"></iconify-icon></a>
+    </div>
+    <div class="grid lg:grid-cols-2 bg-white rounded-2xl overflow-hidden border border-brand-200/60 shadow-sm">
+      <div class="relative overflow-hidden bg-brand-100">
+        <img src="https://images.unsplash.com/photo-1627037558426-c2d07beda3af?w=800&h=800&fit=crop&q=80" class="w-full h-[350px] md:h-[450px] lg:h-full object-cover hover:scale-105 transition-transform duration-1000">
+        <div class="absolute top-5 left-5"><span class="inline-flex items-center gap-1.5 bg-accent text-white text-[10px] font-bold tracking-wider uppercase px-3 py-1.5 rounded-full"><span class="w-1.5 h-1.5 bg-white rounded-full"></span>Limited</span></div>
+      </div>
+      <div class="p-8 md:p-12 lg:p-16 flex flex-col justify-center">
+        <div class="flex items-center gap-3 mb-4">
+          <div class="flex gap-0.5"><iconify-icon icon="lucide:star" width="14" style="color:#C45D3E"></iconify-icon><iconify-icon icon="lucide:star" width="14" style="color:#C45D3E"></iconify-icon><iconify-icon icon="lucide:star" width="14" style="color:#C45D3E"></iconify-icon><iconify-icon icon="lucide:star" width="14" style="color:#C45D3E"></iconify-icon><iconify-icon icon="lucide:star" width="14" style="color:#C45D3E"></iconify-icon></div>
+          <span class="text-[12px] text-brand-400">24 Reviews</span>
+        </div>
+        <p class="text-[11px] tracking-[.18em] uppercase font-semibold text-brand-400 mb-2">Patek Philippe</p>
+        <h3 class="font-serif text-[26px] md:text-[32px] tracking-tight mb-4">Nautilus 5711/1A</h3>
+        <p class="text-[14px] text-brand-600 font-light leading-relaxed mb-8">The quintessential luxury sports watch featuring a 40mm stainless steel case, the iconic porthole-shaped bezel, and the renowned Caliber 26-330 S C automatic movement with 45-hour power reserve.</p>
+        <div class="grid grid-cols-3 gap-3 mb-8">
+          <div class="bg-surface-muted rounded-xl p-3.5 text-center"><iconify-icon icon="lucide:cog" width="18" class="text-brand-400 mb-1.5"></iconify-icon><p class="text-[11px] text-brand-400 uppercase tracking-wider">Movement</p><p class="text-[13px] font-semibold mt-0.5">Automatic</p></div>
+          <div class="bg-surface-muted rounded-xl p-3.5 text-center"><iconify-icon icon="lucide:circle" width="18" class="text-brand-400 mb-1.5"></iconify-icon><p class="text-[11px] text-brand-400 uppercase tracking-wider">Case</p><p class="text-[13px] font-semibold mt-0.5">40mm</p></div>
+          <div class="bg-surface-muted rounded-xl p-3.5 text-center"><iconify-icon icon="lucide:droplets" width="18" class="text-brand-400 mb-1.5"></iconify-icon><p class="text-[11px] text-brand-400 uppercase tracking-wider">Water</p><p class="text-[13px] font-semibold mt-0.5">120m</p></div>
+        </div>
+        <div class="flex items-end gap-3 mb-8">
+          <span class="text-[28px] font-semibold tracking-tight">$142,800</span>
+          <span class="text-[12px] text-brand-400 line-through mb-1">$158,000</span>
+          <span class="text-[11px] font-bold text-accent bg-accent/10 px-2 py-0.5 rounded-full mb-0.5">-10%</span>
+        </div>
+        <div class="flex gap-3">
+          <button onclick="addToCart({id:99,name:'Nautilus 5711/1A',brand:'Patek Philippe',price:142800,image:'https://images.unsplash.com/photo-1627037558426-c2d07beda3af?w=400&h=400&fit=crop&q=80',category:'dress'})" class="btn-primary flex-1 inline-flex items-center justify-center gap-2 text-[13px] font-semibold tracking-wide py-3.5 rounded-xl"><iconify-icon icon="lucide:shopping-bag" width="16"></iconify-icon>Add to Bag</button>
+          <button onclick="toggleWishlist(this)" class="btn-outline w-12 h-12 flex items-center justify-center rounded-xl flex-shrink-0"><iconify-icon icon="lucide:heart" width="18"></iconify-icon></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- BRANDS -->
+<section id="brands" class="py-16 md:py-20">
+  <div class="max-w-[1400px] mx-auto px-5 lg:px-10">
+    <p class="text-[11px] tracking-[.18em] uppercase font-semibold text-brand-400 text-center mb-8">Trusted Partners</p>
+    <div class="flex flex-wrap items-center justify-center gap-x-12 gap-y-6">
+      <span class="font-serif text-xl text-brand-300 hover:text-brand-900 transition-colors duration-300 cursor-pointer">Rolex</span>
+      <span class="font-serif text-xl text-brand-300 hover:text-brand-900 transition-colors duration-300 cursor-pointer">Omega</span>
+      <span class="font-serif text-xl text-brand-300 hover:text-brand-900 transition-colors duration-300 cursor-pointer">Cartier</span>
+      <span class="font-serif text-xl text-brand-300 hover:text-brand-900 transition-colors duration-300 cursor-pointer">Audemars Piguet</span>
+      <span class="font-serif text-xl text-brand-300 hover:text-brand-900 transition-colors duration-300 cursor-pointer">IWC</span>
+      <span class="font-serif text-xl text-brand-300 hover:text-brand-900 transition-colors duration-300 cursor-pointer">JLC</span>
+      <span class="font-serif text-xl text-brand-300 hover:text-brand-900 transition-colors duration-300 cursor-pointer">Patek Philippe</span>
+      <span class="font-serif text-xl text-brand-300 hover:text-brand-900 transition-colors duration-300 cursor-pointer">Hublot</span>
+    </div>
+  </div>
+</section>
+
+<!-- TRUST -->
+<section id="about" class="py-16 md:py-24 bg-brand-950 text-white overflow-hidden relative">
+  <div class="absolute top-0 right-0 w-[500px] h-[500px] rounded-full bg-accent/5 blur-[100px]"></div>
+  <div class="absolute bottom-0 left-0 w-[400px] h-[400px] rounded-full bg-accent/5 blur-[80px]"></div>
+  <div class="relative z-10 max-w-[1400px] mx-auto px-5 lg:px-10">
+    <div class="text-center mb-14"><p class="text-[11px] tracking-[.18em] uppercase font-semibold text-accent mb-3">The watchlab Promise</p><h2 class="font-serif text-[28px] md:text-[38px] tracking-tight">Why Collectors Choose Us</h2></div>
+    <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      <div class="bg-white/5 border border-white/10 rounded-2xl p-7 hover:bg-white/10 hover:border-white/20 transition-all duration-300 group"><div class="w-11 h-11 bg-accent/15 rounded-xl flex items-center justify-center mb-5 group-hover:bg-accent/25 transition-colors"><iconify-icon icon="lucide:shield-check" width="20" class="text-accent"></iconify-icon></div><h4 class="text-[15px] font-semibold mb-2">Authenticated</h4><p class="text-[13px] text-white/45 leading-relaxed font-light">Every piece verified by certified master watchmakers.</p></div>
+      <div class="bg-white/5 border border-white/10 rounded-2xl p-7 hover:bg-white/10 hover:border-white/20 transition-all duration-300 group"><div class="w-11 h-11 bg-accent/15 rounded-xl flex items-center justify-center mb-5 group-hover:bg-accent/25 transition-colors"><iconify-icon icon="lucide:truck" width="20" class="text-accent"></iconify-icon></div><h4 class="text-[15px] font-semibold mb-2">Insured Shipping</h4><p class="text-[13px] text-white/45 leading-relaxed font-light">Express worldwide delivery in tamper-proof packaging.</p></div>
+      <div class="bg-white/5 border border-white/10 rounded-2xl p-7 hover:bg-white/10 hover:border-white/20 transition-all duration-300 group"><div class="w-11 h-11 bg-accent/15 rounded-xl flex items-center justify-center mb-5 group-hover:bg-accent/25 transition-colors"><iconify-icon icon="lucide:undo-2" width="20" class="text-accent"></iconify-icon></div><h4 class="text-[15px] font-semibold mb-2">30-Day Returns</h4><p class="text-[13px] text-white/45 leading-relaxed font-light">Full refund guarantee, no questions asked.</p></div>
+      <div class="bg-white/5 border border-white/10 rounded-2xl p-7 hover:bg-white/10 hover:border-white/20 transition-all duration-300 group"><div class="w-11 h-11 bg-accent/15 rounded-xl flex items-center justify-center mb-5 group-hover:bg-accent/25 transition-colors"><iconify-icon icon="lucide:headphones" width="20" class="text-accent"></iconify-icon></div><h4 class="text-[15px] font-semibold mb-2">24/7 Support</h4><p class="text-[13px] text-white/45 leading-relaxed font-light">Expert horologists available around the clock.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- NEWSLETTER -->
+<section class="py-16 md:py-24">
+  <div class="max-w-[1400px] mx-auto px-5 lg:px-10">
+    <div class="bg-surface-muted rounded-2xl p-8 md:p-14 text-center relative overflow-hidden">
+      <div class="absolute top-0 right-0 w-[300px] h-[300px] rounded-full bg-accent/5 blur-[60px]"></div>
+      <div class="relative z-10">
+        <p class="text-[11px] tracking-[.18em] uppercase font-semibold text-accent mb-3">Newsletter</p>
+        <h2 class="font-serif text-[26px] md:text-[34px] tracking-tight mb-3">Stay in the Loop</h2>
+        <p class="text-[14px] text-brand-500 font-light max-w-md mx-auto mb-8">New arrivals, exclusive drops, and collector insights — delivered weekly.</p>
+        <form onsubmit="handleNewsletter(event)" class="flex flex-col sm:flex-row gap-3 max-w-md mx-auto">
+          <input type="email" id="newsletter-email" required placeholder="your@email.com" class="flex-1 bg-white border border-brand-200 rounded-xl px-5 py-3 text-[13px] outline-none focus:border-brand-900 focus:ring-2 focus:ring-brand-900/10 transition-all placeholder:text-brand-400">
+          <button type="submit" class="btn-primary text-[13px] font-semibold px-7 py-3 rounded-xl whitespace-nowrap">Subscribe</button>
+        </form>
+        <p id="newsletter-msg" class="text-[12px] text-green-700 mt-3 hidden"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer class="bg-brand-950 text-white pt-16 pb-8">
+  <div class="max-w-[1400px] mx-auto px-5 lg:px-10">
+    <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-10 mb-14">
+      <div class="col-span-2 md:col-span-4 lg:col-span-1">
+        <span class="font-serif text-[22px] tracking-tight">watchlab</span>
+        <p class="text-[13px] text-white/40 font-light leading-relaxed mt-3 max-w-xs">Curating the world's finest timepieces since 2015.</p>
+        <div class="flex gap-3 mt-5">
+          <a href="#" class="w-9 h-9 rounded-full bg-white/5 hover:bg-white/15 flex items-center justify-center transition-colors"><iconify-icon icon="lucide:instagram" width="16" class="text-white/60"></iconify-icon></a>
+          <a href="#" class="w-9 h-9 rounded-full bg-white/5 hover:bg-white/15 flex items-center justify-center transition-colors"><iconify-icon icon="lucide:twitter" width="16" class="text-white/60"></iconify-icon></a>
+          <a href="#" class="w-9 h-9 rounded-full bg-white/5 hover:bg-white/15 flex items-center justify-center transition-colors"><iconify-icon icon="lucide:youtube" width="16" class="text-white/60"></iconify-icon></a>
+        </div>
+      </div>
+      <div><p class="text-[11px] tracking-[.15em] uppercase font-semibold text-white/30 mb-4">Shop</p><ul class="space-y-2.5"><li><a href="#" class="text-[13px] text-white/50 hover:text-white transition-colors font-light">All Watches</a></li><li><a href="#" class="text-[13px] text-white/50 hover:text-white transition-colors font-light">New Arrivals</a></li><li><a href="#" class="text-[13px] text-white/50 hover:text-white transition-colors font-light">Pre-Owned</a></li><li><a href="#" class="text-[13px] text-white/50 hover:text-white transition-colors font-light">Limited Editions</a></li></ul></div>
+      <div><p class="text-[11px] tracking-[.15em] uppercase font-semibold text-white/30 mb-4">Company</p><ul class="space-y-2.5"><li><a href="#" class="text-[13px] text-white/50 hover:text-white transition-colors font-light">About</a></li><li><a href="#" class="text-[13px] text-white/50 hover:text-white transition-colors font-light">Careers</a></li><li><a href="#" class="text-[13px] text-white/50 hover:text-white transition-colors font-light">Press</a></li><li><a href="#" class="text-[13px] text-white/50 hover:text-white transition-colors font-light">Blog</a></li></ul></div>
+      <div><p class="text-[11px] tracking-[.15em] uppercase font-semibold text-white/30 mb-4">Support</p><ul class="space-y-2.5"><li><a href="#" class="text-[13px] text-white/50 hover:text-white transition-colors font-light">Contact</a></li><li><a href="#" class="text-[13px] text-white/50 hover:text-white transition-colors font-light">Shipping</a></li><li><a href="#" class="text-[13px] text-white/50 hover:text-white transition-colors font-light">Returns</a></li><li><a href="#" class="text-[13px] text-white/50 hover:text-white transition-colors font-light">Warranty</a></li><li><a href="#" class="text-[13px] text-white/50 hover:text-white transition-colors font-light">FAQ</a></li></ul></div>
+    </div>
+    <div class="border-t border-white/10 pt-7 flex flex-col md:flex-row justify-between items-center gap-3">
+      <p class="text-[12px] text-white/25 font-light">© 2025 watchlab. All rights reserved.</p>
+      <div class="flex gap-5"><a href="#" class="text-[12px] text-white/25 hover:text-white/50 transition-colors font-light">Privacy</a><a href="#" class="text-[12px] text-white/25 hover:text-white/50 transition-colors font-light">Terms</a><a href="#" class="text-[12px] text-white/25 hover:text-white/50 transition-colors font-light">Cookies</a></div>
+    </div>
+  </div>
+</footer>
+
+<!-- CART DRAWER -->
+<div id="cart-overlay" class="fixed inset-0 z-[60] bg-brand-950/40 hidden" onclick="toggleCart()"></div>
+<div id="cart-drawer" class="fixed top-0 right-0 bottom-0 z-[70] w-full max-w-[420px] bg-white hidden flex-col shadow-2xl">
+  <div class="flex items-center justify-between px-6 py-5 border-b border-brand-100">
+    <div class="flex items-center gap-2"><h3 class="text-[15px] font-semibold">Shopping Bag</h3><span id="cart-drawer-count" class="text-[12px] text-brand-400">(0)</span></div>
+    <button onclick="toggleCart()" class="w-8 h-8 rounded-full hover:bg-brand-100 flex items-center justify-center transition-colors"><iconify-icon icon="lucide:x" width="18" class="text-brand-600"></iconify-icon></button>
+  </div>
+  <div id="cart-items" class="flex-1 overflow-y-auto scrollbar-hide px-6 py-5"></div>
+  <div id="cart-footer" class="hidden border-t border-brand-100 px-6 py-5">
+    <div class="flex justify-between items-center mb-1"><span class="text-[13px] text-brand-500">Subtotal</span><span id="cart-total" class="text-[18px] font-semibold">$0</span></div>
+    <p class="text-[11px] text-brand-400 mb-5">Shipping & taxes calculated at checkout</p>
+    <button onclick="showToast('Checkout coming soon!')" class="btn-primary w-full text-[13px] font-semibold py-3.5 rounded-xl mb-2">Checkout</button>
+    <button onclick="toggleCart()" class="w-full text-[13px] text-brand-500 hover:text-brand-900 font-medium py-2 transition-colors">Continue Shopping</button>
+  </div>
+</div>
+
+<!-- QUICK VIEW -->
+<div id="qv-overlay" class="fixed inset-0 z-[80] bg-brand-950/50 hidden items-center justify-center p-4" onclick="closeQuickView(event)">
+  <div id="qv-modal" class="bg-white rounded-2xl max-w-[860px] w-full max-h-[92vh] overflow-y-auto scrollbar-hide shadow-2xl relative"></div>
+</div>
+
+<!-- TOAST -->
+<div id="toast-container" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[100] flex flex-col items-center gap-2"></div>
+
+<script>
+function dismissLoader(){
+  document.getElementById('loader').classList.add('done');
+  document.body.classList.remove('no-scroll');
+}
+setTimeout(dismissLoader, 3000);
+window.addEventListener('load', function(){setTimeout(dismissLoader, 2200);});
+
+const products=[
+  {id:1,name:'Submariner Date',brand:'Rolex',price:14100,category:'diver',rating:4.9,reviews:128,image:'https://images.unsplash.com/photo-1523170335258-f5ed11844a49?w=600&h=750&fit=crop&q=80',desc:'The definitive diving watch. 41mm Oystersteel with Cerachrom bezel insert, 300m water resistance, and Caliber 3235 movement offering 70-hour power reserve.'},
+  {id:2,name:'Speedmaster Moonwatch',brand:'Omega',price:7100,category:'chronograph',rating:4.8,reviews:96,image:'https://images.unsplash.com/photo-1524592094714-0f0654e20314?w=600&h=750&fit=crop&q=80',desc:'The legendary watch worn on the Moon. 42mm stainless steel, Hesalite crystal, and the iconic Caliber 3861 manual-wind chronograph movement.'},
+  {id:3,name:'Santos de Cartier',brand:'Cartier',price:8250,category:'dress',rating:4.7,reviews:74,image:'https://images.unsplash.com/photo-1587836374828-4dbafa94cf0e?w=600&h=750&fit=crop&q=80',desc:'One of the first wristwatches ever created. Square case with exposed screws, 39.8mm stainless steel, and the QuickSwitch bracelet system.'},
+  {id:4,name:'Royal Oak 15500ST',brand:'Audemars Piguet',price:33900,category:'dress',rating:5.0,reviews:52,image:'https://images.unsplash.com/photo-1548171915-e79a380a2a4b?w=600&h=750&fit=crop&q=80',desc:'The luxury sports watch that started it all. 41mm stainless steel, iconic octagonal bezel, Caliber 4302 with 70-hour power reserve.'},
+  {id:5,name:'Seamaster Diver 300M',brand:'Omega',price:5400,category:'diver',rating:4.6,reviews:112,image:'https://images.unsplash.com/photo-1614164185128-e4ec99c436d7?w=600&h=750&fit=crop&q=80',desc:'Professional diving instrument with wave-pattern dial, ceramic bezel, helium escape valve, and 300m water resistance.'},
+  {id:6,name:'Portugieser Chronograph',brand:'IWC',price:8700,category:'chronograph',rating:4.7,reviews:63,image:'https://images.unsplash.com/photo-1612817159949-195b6eb9e31a?w=600&h=750&fit=crop&q=80',desc:'Elegant chronograph with classic design. 41mm stainless steel, flyback function, and Caliber 69355 with 68-hour power reserve.'},
+  {id:7,name:'Reverso Classic Large',brand:'Jaeger-LeCoultre',price:9200,category:'dress',rating:4.8,reviews:41,image:'https://images.unsplash.com/photo-1526045478516-99145907023c?w=600&h=750&fit=crop&q=80',desc:'Art Deco icon with swiveling case. 45.6×27.4mm stainless steel, hand-wound Caliber 822/2, dual-faced design.'},
+  {id:8,name:'Big Bang Unico',brand:'Hublot',price:21800,category:'chronograph',rating:4.5,reviews:37,image:'https://images.unsplash.com/photo-1618220048045-10a6dbdf83e0?w=600&h=750&fit=crop&q=80',desc:'Bold modern chronograph with integrated UNICO movement. 42mm ceramic case, skeleton dial, 72-hour power reserve.'},
+  {id:9,name:'Skeleton Tourbillon',brand:'Roger Dubuis',price:46500,category:'skeleton',rating:4.9,reviews:18,image:'https://images.unsplash.com/photo-1539874754764-5a96559165b0?w=600&h=750&fit=crop&q=80',desc:'Hyper-watchmaking at its finest. Fully skeletonized manual-wind tourbillon with Poinçon de Genève certification, 42mm titanium.'},
+  {id:10,name:'Octo Finissimo',brand:'Bulgari',price:16200,category:'dress',rating:4.8,reviews:29,image:'https://images.unsplash.com/photo-1606744888344-493238951221?w=600&h=750&fit=crop&q=80',desc:"World's thinnest automatic watch. 40mm titanium case just 5.15mm thick, octagonal design inspired by Roman architecture."},
+  {id:11,name:'Fifty Fathoms',brand:'Blancpain',price:19500,category:'diver',rating:4.9,reviews:34,image:'https://images.unsplash.com/photo-1594534475808-b18fc33b045e?w=600&h=750&fit=crop&q=80',desc:'The original modern diving watch from 1953. 45mm titanium, sapphire crystal, 1000m water resistance.'},
+  {id:12,name:'El Primero Skeleton',brand:'Zenith',price:11400,category:'skeleton',rating:4.7,reviews:26,image:'https://images.unsplash.com/photo-1585123334904-845d60e97b29?w=600&h=750&fit=crop&q=80',desc:'The legendary El Primero revealed. High-frequency 36,000 VpH chronograph visible through skeleton dial, 42mm stainless steel.'},
+];
+
+let cart=[],wishlist=new Set(),activeCategory='all',searchTerm='';
+
+function filterProducts(){searchTerm=(document.getElementById('search-input')?.value||'').toLowerCase();renderProducts();}
+
+function renderStars(r){let s='';for(let i=1;i<=5;i++){if(i<=Math.floor(r))s+='<iconify-icon icon="lucide:star" width="11" style="color:#C45D3E"></iconify-icon>';else if(i-r<1)s+='<iconify-icon icon="lucide:star-half" width="11" style="color:#C45D3E"></iconify-icon>';else s+='<iconify-icon icon="lucide:star" width="11" style="color:#e6e3d6"></iconify-icon>';}return s;}
+
+function renderProducts(){
+  const grid=document.getElementById('products-grid'),noRes=document.getElementById('no-results');
+  const maxPrice=parseInt(document.getElementById('price-range').value),sort=document.getElementById('sort-select').value;
+  let filtered=products.filter(p=>(activeCategory==='all'||p.category===activeCategory)&&p.price<=maxPrice&&(!searchTerm||p.name.toLowerCase().includes(searchTerm)||p.brand.toLowerCase().includes(searchTerm)||p.category.includes(searchTerm)));
+  if(sort==='price-low')filtered.sort((a,b)=>a.price-b.price);else if(sort==='price-high')filtered.sort((a,b)=>b.price-a.price);else if(sort==='newest')filtered.sort((a,b)=>b.id-a.id);
+  document.getElementById('results-count').textContent='Showing '+filtered.length+' timepiece'+(filtered.length!==1?'s':'');
+  if(!filtered.length){grid.innerHTML='';noRes.classList.remove('hidden');return;}
+  noRes.classList.add('hidden');
+  grid.innerHTML=filtered.map((p,i)=>{const inW=wishlist.has(p.id);return'<div class="product-card group anim-fade-up" style="animation-delay:'+i*60+'ms"><div class="relative bg-brand-50 rounded-xl overflow-hidden mb-3 aspect-[4/5]"><img src="'+p.image+'" alt="'+p.name+'" class="product-img w-full h-full object-cover" loading="lazy"><button onclick="event.stopPropagation();toggleWishlistId('+p.id+')" class="product-wish absolute top-3 right-3 w-9 h-9 rounded-full bg-white/90 shadow-sm flex items-center justify-center hover:scale-110 transition-transform '+(inW?'!opacity-100':'')+'"><iconify-icon icon="lucide:heart" width="16" class="'+(inW?'text-accent':'text-brand-600')+'" '+(inW?'style="fill:#C45D3E"':'')+'></iconify-icon></button><span class="absolute top-3 left-3 text-[9px] font-bold tracking-wider uppercase px-2.5 py-1 rounded-full bg-white/90 text-brand-700 shadow-sm">'+p.category+'</span><div class="product-actions absolute bottom-3 left-3 right-3 flex gap-2"><button onclick="event.stopPropagation();openQuickView('+p.id+')" class="flex-1 bg-white/95 backdrop-blur-sm text-[12px] font-semibold py-2.5 rounded-lg hover:bg-white transition-colors shadow-sm">Quick View</button><button onclick="event.stopPropagation();addToCart(products.find(x=>x.id==='+p.id+'))" class="bg-brand-900 hover:bg-brand-950 text-white w-10 h-10 rounded-lg flex items-center justify-center transition-colors shadow-sm"><iconify-icon icon="lucide:plus" width="16"></iconify-icon></button></div></div><div onclick="openQuickView('+p.id+')" class="cursor-pointer px-0.5"><p class="text-[11px] text-brand-400 font-medium tracking-wide uppercase mb-0.5">'+p.brand+'</p><h3 class="text-[14px] font-semibold tracking-tight line-clamp-2 mb-1.5 group-hover:text-accent transition-colors">'+p.name+'</h3><div class="flex items-center gap-1.5 mb-1.5">'+renderStars(p.rating)+'<span class="text-[11px] text-brand-400">('+p.reviews+')</span></div><p class="text-[15px] font-semibold">$'+p.price.toLocaleString()+'</p></div></div>';}).join('');
+}
+
+function setCategory(cat){activeCategory=cat;document.querySelectorAll('input[name="cat"]').forEach(r=>r.checked=r.value===cat);document.querySelectorAll('.filter-chip').forEach(c=>c.classList.toggle('active',c.dataset.cat===cat));renderProducts();}
+function updatePriceLabel(){const v=document.getElementById('price-range').value,txt='$'+parseInt(v).toLocaleString();document.getElementById('price-label').textContent=txt;const ml=document.getElementById('price-label-mobile');if(ml)ml.textContent=txt;}
+function resetFilters(){activeCategory='all';document.getElementById('price-range').value=50000;document.getElementById('search-input').value='';searchTerm='';document.querySelectorAll('input[name="cat"]').forEach(r=>r.checked=r.value==='all');document.querySelectorAll('.filter-chip').forEach(c=>c.classList.toggle('active',c.dataset.cat==='all'));updatePriceLabel();renderProducts();}
+function toggleWishlistId(id){wishlist.has(id)?wishlist.delete(id):wishlist.add(id);renderProducts();showToast(wishlist.has(id)?'Added to wishlist':'Removed from wishlist');}
+function toggleWishlist(btn){const icon=btn.querySelector('iconify-icon');icon.style.fill?icon.style.removeProperty('fill'):icon.style.fill='#C45D3E';}
+function addToCart(p){const ex=cart.find(i=>i.id===p.id);if(ex)ex.qty++;else cart.push({...p,qty:1});updateCartUI();showToast(p.brand+' '+p.name+' added to bag');}
+function removeFromCart(id){cart=cart.filter(i=>i.id!==id);updateCartUI();}
+function updateQty(id,d){const item=cart.find(i=>i.id===id);if(!item)return;item.qty+=d;if(item.qty<=0){removeFromCart(id);return;}updateCartUI();}
+
+function updateCartUI(){
+  const badge=document.getElementById('cart-badge'),items=document.getElementById('cart-items'),footer=document.getElementById('cart-footer'),total=document.getElementById('cart-total'),dCount=document.getElementById('cart-drawer-count');
+  const tItems=cart.reduce((s,i)=>s+i.qty,0),tPrice=cart.reduce((s,i)=>s+i.price*i.qty,0);
+  if(tItems>0){badge.classList.remove('hidden');badge.textContent=tItems;footer.classList.remove('hidden');}else{badge.classList.add('hidden');footer.classList.add('hidden');}
+  dCount.textContent='('+tItems+')';total.textContent='$'+tPrice.toLocaleString();
+  if(!cart.length){items.innerHTML='<div class="flex flex-col items-center justify-center h-full text-center py-16"><div class="w-16 h-16 bg-brand-100 rounded-2xl flex items-center justify-center mb-4"><iconify-icon icon="lucide:shopping-bag" width="28" class="text-brand-300"></iconify-icon></div><p class="text-[14px] font-semibold text-brand-900 mb-1">Your bag is empty</p><p class="text-[13px] text-brand-400">Discover our collection</p><button onclick="toggleCart()" class="btn-outline text-[12px] font-semibold px-6 py-2.5 rounded-lg mt-5">Browse Watches</button></div>';return;}
+  items.innerHTML=cart.map(item=>'<div class="flex gap-4 mb-5 pb-5 border-b border-brand-100 last:border-0 last:mb-0 last:pb-0"><div class="w-[72px] h-[90px] bg-brand-50 rounded-lg overflow-hidden flex-shrink-0"><img src="'+item.image+'" alt="'+item.name+'" class="w-full h-full object-cover"></div><div class="flex-1 min-w-0"><p class="text-[11px] text-brand-400 uppercase tracking-wide font-medium">'+item.brand+'</p><h4 class="text-[13px] font-semibold truncate">'+item.name+'</h4><p class="text-[14px] font-semibold mt-0.5">$'+item.price.toLocaleString()+'</p><div class="flex items-center gap-2.5 mt-2"><div class="flex items-center border border-brand-200 rounded-lg overflow-hidden"><button onclick="updateQty('+item.id+',-1)" class="w-7 h-7 flex items-center justify-center text-brand-500 hover:bg-brand-50 transition-colors text-[13px]">−</button><span class="w-7 h-7 flex items-center justify-center text-[12px] font-semibold border-x border-brand-200">'+item.qty+'</span><button onclick="updateQty('+item.id+',1)" class="w-7 h-7 flex items-center justify-center text-brand-500 hover:bg-brand-50 transition-colors text-[13px]">+</button></div><button onclick="removeFromCart('+item.id+')" class="text-brand-300 hover:text-accent transition-colors ml-auto"><iconify-icon icon="lucide:trash-2" width="14"></iconify-icon></button></div></div></div>').join('');
+}
+
+function toggleCart(){
+  const ov=document.getElementById('cart-overlay'),dr=document.getElementById('cart-drawer');
+  if(dr.classList.contains('hidden')){ov.classList.remove('hidden');ov.classList.add('anim-fade-in');dr.classList.remove('hidden');dr.classList.add('flex','anim-slide-r');}
+  else{ov.classList.add('hidden');dr.classList.remove('anim-slide-r');dr.classList.add('anim-slide-l');setTimeout(()=>{dr.classList.add('hidden');dr.classList.remove('flex','anim-slide-l');},350);}
+}
+
+function openQuickView(id){
+  const p=products.find(x=>x.id===id);if(!p)return;
+  const ov=document.getElementById('qv-overlay'),md=document.getElementById('qv-modal');
+  md.innerHTML='<button onclick="closeQuickView()" class="absolute top-4 right-4 z-10 w-9 h-9 rounded-full bg-brand-100 hover:bg-brand-200 flex items-center justify-center transition-colors"><iconify-icon icon="lucide:x" width="16" class="text-brand-600"></iconify-icon></button><div class="grid md:grid-cols-2"><div class="relative bg-brand-50 rounded-t-2xl md:rounded-l-2xl md:rounded-tr-none overflow-hidden"><img src="'+p.image+'" alt="'+p.name+'" class="w-full h-[320px] md:h-full object-cover"><span class="absolute top-4 left-4 text-[9px] font-bold tracking-wider uppercase px-2.5 py-1 rounded-full bg-white/90 text-brand-700">'+p.category+'</span></div><div class="p-7 md:p-10 flex flex-col justify-center relative"><div class="flex items-center gap-2 mb-3">'+renderStars(p.rating)+'<span class="text-[12px] text-brand-400">'+p.rating+' ('+p.reviews+' reviews)</span></div><p class="text-[11px] tracking-[.18em] uppercase font-semibold text-accent mb-1.5">'+p.brand+'</p><h3 class="font-serif text-[24px] md:text-[28px] tracking-tight mb-3">'+p.name+'</h3><p class="text-[13px] text-brand-600 font-light leading-relaxed mb-6">'+p.desc+'</p><div class="flex gap-3 mb-6"><div class="flex-1 bg-surface-muted rounded-xl p-3 text-center"><p class="text-[10px] text-brand-400 uppercase tracking-wider">Category</p><p class="text-[13px] font-semibold mt-0.5 capitalize">'+p.category+'</p></div><div class="flex-1 bg-surface-muted rounded-xl p-3 text-center"><p class="text-[10px] text-brand-400 uppercase tracking-wider">Status</p><p class="text-[13px] font-semibold mt-0.5 text-green-700">In Stock</p></div></div><p class="text-[24px] font-semibold mb-6">$'+p.price.toLocaleString()+'</p><div class="flex gap-3"><button onclick="addToCart(products.find(x=>x.id==='+p.id+'));closeQuickView();" class="btn-primary flex-1 inline-flex items-center justify-center gap-2 text-[13px] font-semibold py-3.5 rounded-xl"><iconify-icon icon="lucide:shopping-bag" width="16"></iconify-icon>Add to Bag</button><button onclick="toggleWishlistId('+p.id+');closeQuickView();" class="btn-outline w-12 h-12 flex items-center justify-center rounded-xl flex-shrink-0"><iconify-icon icon="lucide:heart" width="18"></iconify-icon></button></div></div></div>';
+  ov.classList.remove('hidden');ov.classList.add('flex');md.classList.add('anim-scale');
+}
+
+function closeQuickView(e){if(e&&e.target!==e.currentTarget)return;const ov=document.getElementById('qv-overlay');ov.classList.add('hidden');ov.classList.remove('flex');}
+function toggleSearch(){const p=document.getElementById('search-panel');p.classList.toggle('hidden');if(!p.classList.contains('hidden'))document.getElementById('search-input').focus();else{document.getElementById('search-input').value='';searchTerm='';renderProducts();}}
+function toggleMobile(){document.getElementById('mobile-panel').classList.toggle('hidden');}
+function toggleMobileFilters(){document.getElementById('mobile-filters').classList.toggle('hidden');}
+
+function showToast(msg){
+  const c=document.getElementById('toast-container'),t=document.createElement('div');
+  t.className='anim-toast bg-brand-950 text-white text-[13px] font-medium px-5 py-3 rounded-xl shadow-lg flex items-center gap-2.5';
+  t.innerHTML='<iconify-icon icon="lucide:check-circle" width="16" class="text-accent flex-shrink-0"></iconify-icon><span>'+msg+'</span>';
+  c.appendChild(t);setTimeout(()=>{t.style.transition='all .3s ease';t.style.opacity='0';t.style.transform='translateY(8px)';setTimeout(()=>t.remove(),300);},2800);
+}
+
+function handleNewsletter(e){e.preventDefault();const m=document.getElementById('newsletter-msg');m.textContent='✓ Welcome aboard! Check your inbox.';m.classList.remove('hidden');document.getElementById('newsletter-email').value='';setTimeout(()=>m.classList.add('hidden'),4000);}
+
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeQuickView();if(!document.getElementById('cart-drawer').classList.contains('hidden'))toggleCart();if(!document.getElementById('search-panel').classList.contains('hidden'))toggleSearch();}});
+document.querySelectorAll('a[href^="#"]').forEach(a=>{a.addEventListener('click',e=>{const t=document.querySelector(a.getAttribute('href'));if(t){e.preventDefault();t.scrollIntoView({behavior:'smooth',block:'start'});}});});
+
+renderProducts();updateCartUI();
+</script>
+</body>
+</html>
